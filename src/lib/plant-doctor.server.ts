@@ -45,7 +45,7 @@ export function resolveAiProvider(env: {
         "Content-Type": "application/json",
         Authorization: `Bearer ${geminiKey}`,
       },
-      model: env.GEMINI_MODEL?.trim() || "gemini-2.5-flash",
+      model: env.GEMINI_MODEL?.trim() || "gemini-3.5-flash",
     };
   }
 
