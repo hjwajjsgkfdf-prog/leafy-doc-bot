@@ -531,6 +531,56 @@ function PlantDoctorPage() {
           </section>
         )}
 
+        {/* Saved reminders */}
+        {reminders.length > 0 && (
+          <section className="py-6">
+            <div className="mb-3 flex items-end justify-between">
+              <h3 className="font-display text-xl tracking-wide">YOUR REMINDERS</h3>
+              <span className="font-hand text-xl text-muted-foreground">don&apos;t forget them</span>
+            </div>
+            <ul className="grid gap-3 sm:grid-cols-2">
+              {reminders.map((reminder) => (
+                <li
+                  key={reminder.id}
+                  className="flex items-start justify-between gap-3 rounded-md border-2 border-ink bg-paper p-4"
+                >
+                  <div>
+                    <p className="font-display text-lg leading-none tracking-wide">
+                      {reminder.plant.toUpperCase()}
+                    </p>
+                    <p className="mt-1 text-sm">{reminder.task}</p>
+                    <p className="mt-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
+                      every {reminder.everyDays} days · {dueLabel(reminder)}
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 flex-col gap-1">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateReminders(
+                          reminders.map((r) => (r.id === reminder.id ? snooze(r) : r)),
+                        )
+                      }
+                      className="rounded-sm border-2 border-ink px-2 py-1 text-[10px] font-semibold uppercase tracking-wide"
+                    >
+                      Done
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateReminders(reminders.filter((r) => r.id !== reminder.id))
+                      }
+                      className="rounded-sm border-2 border-clay px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-clay"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
         {/* Recent scans */}
         {scans.length > 0 && (
           <section className="pb-10 pt-4">
