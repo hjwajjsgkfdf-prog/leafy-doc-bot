@@ -233,7 +233,7 @@ function PlantDoctorPage() {
               <img
                 src={image}
                 alt="Your uploaded plant"
-                className="aspect-[16/10] w-full object-cover"
+                className="max-h-[420px] w-full object-cover"
               />
               {status === "scanning" && (
                 <div
