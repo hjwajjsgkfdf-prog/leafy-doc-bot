@@ -26,10 +26,49 @@ Reply with ONLY a JSON object, no markdown fences, matching exactly:
 }
 Give 3 treatment steps. Use simple language, no jargon. If the image is not a plant, set plant to "Not a plant", issue to "No plant found", healthy false, confidence low, and explain kindly in summary.`;
 
-export function buildRequestBody(dataUrl: string, plantHint?: string) {
+/**
+ * Chooses the AI provider from the environment.
+ * - GEMINI_API_KEY set  -> call Google's Gemini API directly (works on Vercel, no Lovable Cloud)
+ * - otherwise           -> call the Lovable AI Gateway
+ */
+export function resolveAiProvider(env: {
+  GEMINI_API_KEY?: string | undefined;
+  LOVABLE_API_KEY?: string | undefined;
+  GEMINI_MODEL?: string | undefined;
+}) {
+  const geminiKey = env.GEMINI_API_KEY?.trim();
+  if (geminiKey) {
+    return {
+      name: "gemini" as const,
+      url: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${geminiKey}`,
+      },
+      model: env.GEMINI_MODEL?.trim() || "gemini-2.5-flash",
+    };
+  }
+
+  const lovableKey = env.LOVABLE_API_KEY?.trim();
+  if (lovableKey) {
+    return {
+      name: "lovable" as const,
+      url: "https://ai.gateway.lovable.dev/v1/chat/completions",
+      headers: {
+        "Content-Type": "application/json",
+        "Lovable-API-Key": lovableKey,
+      },
+      model: "google/gemini-3.7-flash",
+    };
+  }
+
+  return null;
+}
+
+export function buildRequestBody(dataUrl: string, plantHint?: string, model?: string) {
   const hint = plantHint?.trim();
   return {
-    model: "google/gemini-3.7-flash",
+    model: model ?? "google/gemini-3.7-flash",
     messages: [
       { role: "system", content: SYSTEM_PROMPT },
       {
