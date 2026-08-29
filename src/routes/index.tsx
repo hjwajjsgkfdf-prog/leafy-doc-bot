@@ -139,13 +139,14 @@ function PlantDoctorPage() {
   async function shareReport() {
     if (!result) return;
     const text = buildReportText(result);
+    const nav: Navigator = navigator;
     try {
-      if (typeof navigator !== "undefined" && "share" in navigator) {
-        await navigator.share({ title: `PlantDoctor — ${result.plant}`, text });
+      if (typeof nav.share === "function") {
+        await nav.share({ title: `PlantDoctor — ${result.plant}`, text });
         setShareNote("shared!");
         return;
       }
-      await navigator.clipboard.writeText(text);
+      await nav.clipboard.writeText(text);
       setShareNote("report copied to your clipboard");
     } catch {
       setShareNote("couldn't share — try saving it instead");
