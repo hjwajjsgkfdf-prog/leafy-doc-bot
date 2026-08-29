@@ -4,6 +4,7 @@ import { buildRequestBody, parseDiagnosis, type Diagnosis } from "./plant-doctor
 
 const InputSchema = z.object({
   dataUrl: z.string().min(32).startsWith("data:image/"),
+  plantHint: z.string().trim().max(60).optional(),
 });
 
 export const diagnosePlant = createServerFn({ method: "POST" })
@@ -18,7 +19,7 @@ export const diagnosePlant = createServerFn({ method: "POST" })
         "Content-Type": "application/json",
         "Lovable-API-Key": key,
       },
-      body: JSON.stringify(buildRequestBody(data.dataUrl)),
+      body: JSON.stringify(buildRequestBody(data.dataUrl, data.plantHint)),
     });
 
     if (!response.ok) {

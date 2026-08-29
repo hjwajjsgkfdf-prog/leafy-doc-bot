@@ -26,7 +26,8 @@ Reply with ONLY a JSON object, no markdown fences, matching exactly:
 }
 Give 3 treatment steps. Use simple language, no jargon. If the image is not a plant, set plant to "Not a plant", issue to "No plant found", healthy false, confidence low, and explain kindly in summary.`;
 
-export function buildRequestBody(dataUrl: string) {
+export function buildRequestBody(dataUrl: string, plantHint?: string) {
+  const hint = plantHint?.trim();
   return {
     model: "google/gemini-3.7-flash",
     messages: [
@@ -34,13 +35,19 @@ export function buildRequestBody(dataUrl: string) {
       {
         role: "user",
         content: [
-          { type: "text", text: "Diagnose this plant." },
+          {
+            type: "text",
+            text: hint
+              ? `Diagnose this plant. The owner says the plant is "${hint}" — trust that unless the photo clearly contradicts it, and diagnose accordingly.`
+              : "Diagnose this plant.",
+          },
           { type: "image_url", image_url: { url: dataUrl } },
         ],
       },
     ],
   };
 }
+
 
 export function parseDiagnosis(raw: string): Diagnosis {
   const cleaned = raw

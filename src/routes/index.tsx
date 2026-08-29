@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import samplePothos from "@/assets/sample-pothos.jpg";
 import sampleMonstera from "@/assets/sample-monstera.jpg";
@@ -8,6 +8,15 @@ import sampleTomato from "@/assets/sample-tomato.jpg";
 import { fileToDataUrl, urlToDataUrl } from "@/lib/image-utils";
 import { diagnosePlant } from "@/lib/plant-doctor.functions";
 import type { Diagnosis } from "@/lib/plant-doctor.server";
+import { buildReportText, downloadReport, reportFileName } from "@/lib/report";
+import {
+  dueLabel,
+  loadReminders,
+  makeReminder,
+  saveReminders,
+  snooze,
+  type Reminder,
+} from "@/lib/reminders";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -56,17 +65,36 @@ function PlantDoctorPage() {
   const [result, setResult] = useState<Diagnosis | null>(null);
   const [scans, setScans] = useState<Scan[]>([]);
   const [dragging, setDragging] = useState(false);
+  const [feedback, setFeedback] = useState<"up" | "down" | null>(null);
+  const [hint, setHint] = useState("");
+  const [showHint, setShowHint] = useState(false);
+  const [shareNote, setShareNote] = useState<string | null>(null);
+  const [reminders, setReminders] = useState<Reminder[]>([]);
+  const [reminderNote, setReminderNote] = useState<string | null>(null);
 
-  async function analyze(dataUrl: string) {
+  useEffect(() => setReminders(loadReminders()), []);
+
+  function updateReminders(next: Reminder[]) {
+    setReminders(next);
+    saveReminders(next);
+  }
+
+  async function analyze(dataUrl: string, plantHint?: string) {
     setImage(dataUrl);
     setResult(null);
     setError(null);
+    setFeedback(null);
+    setShareNote(null);
+    setReminderNote(null);
     setStatus("scanning");
     document.getElementById("bench")?.scrollIntoView({ behavior: "smooth", block: "start" });
     try {
-      const diagnosis = await runDiagnosis({ data: { dataUrl } });
+      const diagnosis = await runDiagnosis({
+        data: plantHint ? { dataUrl, plantHint } : { dataUrl },
+      });
       setResult(diagnosis);
       setStatus("done");
+      setShowHint(false);
       setScans((prev) =>
         [
           {
@@ -93,14 +121,55 @@ function PlantDoctorPage() {
       setError("That's not an image — try a photo of a leaf.");
       return;
     }
+    setHint("");
     void analyze(await fileToDataUrl(file));
   }
 
   async function handleSample(src: string) {
+    setHint("");
     void analyze(await urlToDataUrl(src));
   }
 
+  function recheckWithHint() {
+    const value = hint.trim();
+    if (!value || !image) return;
+    void analyze(image, value);
+  }
+
+  async function shareReport() {
+    if (!result) return;
+    const text = buildReportText(result);
+    const nav: Navigator = navigator;
+    try {
+      if (typeof nav.share === "function") {
+        await nav.share({ title: `PlantDoctor — ${result.plant}`, text });
+        setShareNote("shared!");
+        return;
+      }
+      await nav.clipboard.writeText(text);
+      setShareNote("report copied to your clipboard");
+    } catch {
+      setShareNote("couldn't share — try saving it instead");
+    }
+  }
+
+  function saveReport() {
+    if (!result) return;
+    downloadReport(buildReportText(result), reportFileName(result));
+    setShareNote("saved to your downloads");
+  }
+
+  function addReminder(everyDays: number) {
+    if (!result) return;
+    const task = result.healthy
+      ? "check the leaves & water"
+      : (result.treatment[0]?.step ?? `treat ${result.issue}`);
+    updateReminders([makeReminder(result.plant, task, everyDays), ...reminders].slice(0, 12));
+    setReminderNote(`reminder set — every ${everyDays} days`);
+  }
+
   const showBench = status !== "idle";
+
 
   return (
     <div className="min-h-screen bg-paper font-body text-ink selection:bg-riso/25">
@@ -275,6 +344,47 @@ function PlantDoctorPage() {
                 <p className="mt-2 text-sm">
                   on <span className="font-semibold">{result.plant}</span>
                 </p>
+
+                {/* Verify plant type */}
+                <div className="mt-3 border-t-2 border-dashed border-ink/30 pt-3">
+                  {showHint ? (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <input
+                        value={hint}
+                        onChange={(e) => setHint(e.target.value)}
+                        onKeyDown={(e) => e.key === "Enter" && recheckWithHint()}
+                        placeholder="e.g. Snake plant"
+                        maxLength={60}
+                        aria-label="Correct plant name"
+                        className="min-w-0 flex-1 rounded-sm border-2 border-ink bg-paper px-2 py-1.5 text-sm outline-none focus:ring-2 focus:ring-riso"
+                      />
+                      <button
+                        type="button"
+                        onClick={recheckWithHint}
+                        disabled={!hint.trim() || status === "scanning"}
+                        className="rounded-sm border-2 border-ink bg-ink px-3 py-1.5 text-xs font-semibold uppercase tracking-wide text-paper disabled:opacity-40"
+                      >
+                        Re-check
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setShowHint(false)}
+                        className="text-xs text-muted-foreground underline"
+                      >
+                        cancel
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setShowHint(true)}
+                      className="font-hand text-lg text-clay underline decoration-dotted"
+                    >
+                      not a {result.plant.toLowerCase()}? tell us what it is →
+                    </button>
+                  )}
+                </div>
+
                 <div className="mt-4 flex items-center gap-2">
                   <span
                     className={`-rotate-2 rounded-sm px-2 py-1 text-xs font-bold uppercase tracking-wide text-paper ${
@@ -303,8 +413,43 @@ function PlantDoctorPage() {
                 <p className="mt-5 font-hand text-2xl leading-tight text-risodark">
                   “{result.quote}”
                 </p>
+
+                {/* Scan feedback */}
+                <div className="mt-5 border-t-2 border-dashed border-ink/30 pt-4">
+                  {feedback ? (
+                    <p className="font-hand text-xl text-riso">
+                      {feedback === "up"
+                        ? "thanks — noted! happy growing 🌿"
+                        : "thanks — tell us the plant above and we'll take another look."}
+                    </p>
+                  ) : (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
+                        was this right?
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setFeedback("up")}
+                        className="rounded-sm border-2 border-ink px-3 py-1 text-xs font-semibold transition-transform hover:-translate-y-[2px]"
+                      >
+                        👍 spot on
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setFeedback("down");
+                          setShowHint(true);
+                        }}
+                        className="rounded-sm border-2 border-ink px-3 py-1 text-xs font-semibold transition-transform hover:-translate-y-[2px]"
+                      >
+                        👎 way off
+                      </button>
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
+
 
             <div className="animate-[pd-rise_.5s_cubic-bezier(0.32,0.72,0,1)_.12s_both] lg:col-span-7">
               <div className="rounded-md border-2 border-ink bg-paper p-5">
@@ -333,7 +478,106 @@ function PlantDoctorPage() {
                   </div>
                 )}
               </div>
+
+              {/* Shareable report */}
+              <div className="mt-6 rounded-md border-2 border-ink bg-paper p-5">
+                <h3 className="font-display text-xl tracking-wide">TAKE IT WITH YOU</h3>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Send the whole report to a friend, or keep a copy for your notes.
+                </p>
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void shareReport()}
+                    className="rounded-sm border-2 border-ink bg-ink px-4 py-2 text-sm font-semibold text-paper transition-transform hover:-translate-y-[2px]"
+                  >
+                    Share report
+                  </button>
+                  <button
+                    type="button"
+                    onClick={saveReport}
+                    className="rounded-sm border-2 border-ink px-4 py-2 text-sm font-semibold transition-transform hover:-translate-y-[2px]"
+                  >
+                    Save as text
+                  </button>
+                  {shareNote && <span className="font-hand text-lg text-riso">{shareNote}</span>}
+                </div>
+              </div>
+
+              {/* Care reminders */}
+              <div className="mt-6 rounded-md border-2 border-ink bg-paper p-5">
+                <h3 className="font-display text-xl tracking-wide">CARE REMINDER</h3>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Set a nudge to check on {result.plant.toLowerCase()} — saved on this device.
+                </p>
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  {[2, 3, 7].map((days) => (
+                    <button
+                      key={days}
+                      type="button"
+                      onClick={() => addReminder(days)}
+                      className="rounded-sm border-2 border-ink px-3 py-1.5 text-xs font-semibold uppercase tracking-wide transition-transform hover:-translate-y-[2px]"
+                    >
+                      every {days} days
+                    </button>
+                  ))}
+                  {reminderNote && (
+                    <span className="font-hand text-lg text-riso">{reminderNote}</span>
+                  )}
+                </div>
+              </div>
             </div>
+
+          </section>
+        )}
+
+        {/* Saved reminders */}
+        {reminders.length > 0 && (
+          <section className="py-6">
+            <div className="mb-3 flex items-end justify-between">
+              <h3 className="font-display text-xl tracking-wide">YOUR REMINDERS</h3>
+              <span className="font-hand text-xl text-muted-foreground">don&apos;t forget them</span>
+            </div>
+            <ul className="grid gap-3 sm:grid-cols-2">
+              {reminders.map((reminder) => (
+                <li
+                  key={reminder.id}
+                  className="flex items-start justify-between gap-3 rounded-md border-2 border-ink bg-paper p-4"
+                >
+                  <div>
+                    <p className="font-display text-lg leading-none tracking-wide">
+                      {reminder.plant.toUpperCase()}
+                    </p>
+                    <p className="mt-1 text-sm">{reminder.task}</p>
+                    <p className="mt-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
+                      every {reminder.everyDays} days · {dueLabel(reminder)}
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 flex-col gap-1">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateReminders(
+                          reminders.map((r) => (r.id === reminder.id ? snooze(r) : r)),
+                        )
+                      }
+                      className="rounded-sm border-2 border-ink px-2 py-1 text-[10px] font-semibold uppercase tracking-wide"
+                    >
+                      Done
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateReminders(reminders.filter((r) => r.id !== reminder.id))
+                      }
+                      className="rounded-sm border-2 border-clay px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-clay"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
           </section>
         )}
 
