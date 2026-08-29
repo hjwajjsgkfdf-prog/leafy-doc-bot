@@ -344,6 +344,47 @@ function PlantDoctorPage() {
                 <p className="mt-2 text-sm">
                   on <span className="font-semibold">{result.plant}</span>
                 </p>
+
+                {/* Verify plant type */}
+                <div className="mt-3 border-t-2 border-dashed border-ink/30 pt-3">
+                  {showHint ? (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <input
+                        value={hint}
+                        onChange={(e) => setHint(e.target.value)}
+                        onKeyDown={(e) => e.key === "Enter" && recheckWithHint()}
+                        placeholder="e.g. Snake plant"
+                        maxLength={60}
+                        aria-label="Correct plant name"
+                        className="min-w-0 flex-1 rounded-sm border-2 border-ink bg-paper px-2 py-1.5 text-sm outline-none focus:ring-2 focus:ring-riso"
+                      />
+                      <button
+                        type="button"
+                        onClick={recheckWithHint}
+                        disabled={!hint.trim() || status === "scanning"}
+                        className="rounded-sm border-2 border-ink bg-ink px-3 py-1.5 text-xs font-semibold uppercase tracking-wide text-paper disabled:opacity-40"
+                      >
+                        Re-check
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setShowHint(false)}
+                        className="text-xs text-muted-foreground underline"
+                      >
+                        cancel
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setShowHint(true)}
+                      className="font-hand text-lg text-clay underline decoration-dotted"
+                    >
+                      not a {result.plant.toLowerCase()}? tell us what it is →
+                    </button>
+                  )}
+                </div>
+
                 <div className="mt-4 flex items-center gap-2">
                   <span
                     className={`-rotate-2 rounded-sm px-2 py-1 text-xs font-bold uppercase tracking-wide text-paper ${
@@ -372,8 +413,43 @@ function PlantDoctorPage() {
                 <p className="mt-5 font-hand text-2xl leading-tight text-risodark">
                   “{result.quote}”
                 </p>
+
+                {/* Scan feedback */}
+                <div className="mt-5 border-t-2 border-dashed border-ink/30 pt-4">
+                  {feedback ? (
+                    <p className="font-hand text-xl text-riso">
+                      {feedback === "up"
+                        ? "thanks — noted! happy growing 🌿"
+                        : "thanks — tell us the plant above and we'll take another look."}
+                    </p>
+                  ) : (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
+                        was this right?
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setFeedback("up")}
+                        className="rounded-sm border-2 border-ink px-3 py-1 text-xs font-semibold transition-transform hover:-translate-y-[2px]"
+                      >
+                        👍 spot on
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setFeedback("down");
+                          setShowHint(true);
+                        }}
+                        className="rounded-sm border-2 border-ink px-3 py-1 text-xs font-semibold transition-transform hover:-translate-y-[2px]"
+                      >
+                        👎 way off
+                      </button>
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
+
 
             <div className="animate-[pd-rise_.5s_cubic-bezier(0.32,0.72,0,1)_.12s_both] lg:col-span-7">
               <div className="rounded-md border-2 border-ink bg-paper p-5">
@@ -402,7 +478,56 @@ function PlantDoctorPage() {
                   </div>
                 )}
               </div>
+
+              {/* Shareable report */}
+              <div className="mt-6 rounded-md border-2 border-ink bg-paper p-5">
+                <h3 className="font-display text-xl tracking-wide">TAKE IT WITH YOU</h3>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Send the whole report to a friend, or keep a copy for your notes.
+                </p>
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void shareReport()}
+                    className="rounded-sm border-2 border-ink bg-ink px-4 py-2 text-sm font-semibold text-paper transition-transform hover:-translate-y-[2px]"
+                  >
+                    Share report
+                  </button>
+                  <button
+                    type="button"
+                    onClick={saveReport}
+                    className="rounded-sm border-2 border-ink px-4 py-2 text-sm font-semibold transition-transform hover:-translate-y-[2px]"
+                  >
+                    Save as text
+                  </button>
+                  {shareNote && <span className="font-hand text-lg text-riso">{shareNote}</span>}
+                </div>
+              </div>
+
+              {/* Care reminders */}
+              <div className="mt-6 rounded-md border-2 border-ink bg-paper p-5">
+                <h3 className="font-display text-xl tracking-wide">CARE REMINDER</h3>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Set a nudge to check on {result.plant.toLowerCase()} — saved on this device.
+                </p>
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  {[2, 3, 7].map((days) => (
+                    <button
+                      key={days}
+                      type="button"
+                      onClick={() => addReminder(days)}
+                      className="rounded-sm border-2 border-ink px-3 py-1.5 text-xs font-semibold uppercase tracking-wide transition-transform hover:-translate-y-[2px]"
+                    >
+                      every {days} days
+                    </button>
+                  ))}
+                  {reminderNote && (
+                    <span className="font-hand text-lg text-riso">{reminderNote}</span>
+                  )}
+                </div>
+              </div>
             </div>
+
           </section>
         )}
 
