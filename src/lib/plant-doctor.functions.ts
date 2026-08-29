@@ -1,6 +1,11 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { buildRequestBody, parseDiagnosis, type Diagnosis } from "./plant-doctor.server";
+import {
+  buildRequestBody,
+  parseDiagnosis,
+  resolveAiProvider,
+  type Diagnosis,
+} from "./plant-doctor.server";
 
 const InputSchema = z.object({
   dataUrl: z.string().min(32).startsWith("data:image/"),
