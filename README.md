@@ -1,14 +1,25 @@
-# Welcome to your Lovable project
+# Plant Pal
+
+I am currently in a hackathon and my project is.....Let's build PlantDoctor 🌱 as a beginner-friendly hackathon project.
+We'll keep the goal simple:
+Upload plant photo → AI analyzes it → disease/result → simple treatment advice → clean web interface → live demo link.
+Our build plan
+Step 1: Decide exactly what PlantDoctor does
+Step 2: Create the website interface
+Step 3: Add AI image analysis
+Step 4: Add disease/care recommendations
+Step 5: Test it with plant images
+Step 6: Put it online for free    So make it for me...Make is engaging and people should love it
 
 This project was built with [Lovable](https://lovable.dev).
 
 ## Build with Lovable
 
-Open your project in the [Lovable editor](https://lovable.dev) and keep building.
+Continue developing this project in the [Lovable editor](https://lovable.dev/projects/0572fe5d-dc77-4f24-acfe-712e9a242470).
 
 - **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: connect the project to GitHub and every change made in Lovable is committed straight to your repository.
-- **Full ownership**: this code is yours. Push to your repository and your changes sync back into Lovable, ready for your next prompt.
+- **Stay in sync**: every change made in Lovable is committed straight to this repository.
+- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
 
 ## Development
 
@@ -20,10 +31,3 @@ cd <repository-name>
 npm i
 npm run dev
 ```
-
-## Built with
-
-- TanStack Start
-- TypeScript
-- React
-- Tailwind CSS
