@@ -65,17 +65,36 @@ function PlantDoctorPage() {
   const [result, setResult] = useState<Diagnosis | null>(null);
   const [scans, setScans] = useState<Scan[]>([]);
   const [dragging, setDragging] = useState(false);
+  const [feedback, setFeedback] = useState<"up" | "down" | null>(null);
+  const [hint, setHint] = useState("");
+  const [showHint, setShowHint] = useState(false);
+  const [shareNote, setShareNote] = useState<string | null>(null);
+  const [reminders, setReminders] = useState<Reminder[]>([]);
+  const [reminderNote, setReminderNote] = useState<string | null>(null);
 
-  async function analyze(dataUrl: string) {
+  useEffect(() => setReminders(loadReminders()), []);
+
+  function updateReminders(next: Reminder[]) {
+    setReminders(next);
+    saveReminders(next);
+  }
+
+  async function analyze(dataUrl: string, plantHint?: string) {
     setImage(dataUrl);
     setResult(null);
     setError(null);
+    setFeedback(null);
+    setShareNote(null);
+    setReminderNote(null);
     setStatus("scanning");
     document.getElementById("bench")?.scrollIntoView({ behavior: "smooth", block: "start" });
     try {
-      const diagnosis = await runDiagnosis({ data: { dataUrl } });
+      const diagnosis = await runDiagnosis({
+        data: plantHint ? { dataUrl, plantHint } : { dataUrl },
+      });
       setResult(diagnosis);
       setStatus("done");
+      setShowHint(false);
       setScans((prev) =>
         [
           {
@@ -102,14 +121,54 @@ function PlantDoctorPage() {
       setError("That's not an image — try a photo of a leaf.");
       return;
     }
+    setHint("");
     void analyze(await fileToDataUrl(file));
   }
 
   async function handleSample(src: string) {
+    setHint("");
     void analyze(await urlToDataUrl(src));
   }
 
+  function recheckWithHint() {
+    const value = hint.trim();
+    if (!value || !image) return;
+    void analyze(image, value);
+  }
+
+  async function shareReport() {
+    if (!result) return;
+    const text = buildReportText(result);
+    try {
+      if (typeof navigator !== "undefined" && "share" in navigator) {
+        await navigator.share({ title: `PlantDoctor — ${result.plant}`, text });
+        setShareNote("shared!");
+        return;
+      }
+      await navigator.clipboard.writeText(text);
+      setShareNote("report copied to your clipboard");
+    } catch {
+      setShareNote("couldn't share — try saving it instead");
+    }
+  }
+
+  function saveReport() {
+    if (!result) return;
+    downloadReport(buildReportText(result), reportFileName(result));
+    setShareNote("saved to your downloads");
+  }
+
+  function addReminder(everyDays: number) {
+    if (!result) return;
+    const task = result.healthy
+      ? "check the leaves & water"
+      : (result.treatment[0]?.step ?? `treat ${result.issue}`);
+    updateReminders([makeReminder(result.plant, task, everyDays), ...reminders].slice(0, 12));
+    setReminderNote(`reminder set — every ${everyDays} days`);
+  }
+
   const showBench = status !== "idle";
+
 
   return (
     <div className="min-h-screen bg-paper font-body text-ink selection:bg-riso/25">
