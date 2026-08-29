@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import samplePothos from "@/assets/sample-pothos.jpg";
 import sampleMonstera from "@/assets/sample-monstera.jpg";
@@ -8,6 +8,15 @@ import sampleTomato from "@/assets/sample-tomato.jpg";
 import { fileToDataUrl, urlToDataUrl } from "@/lib/image-utils";
 import { diagnosePlant } from "@/lib/plant-doctor.functions";
 import type { Diagnosis } from "@/lib/plant-doctor.server";
+import { buildReportText, downloadReport, reportFileName } from "@/lib/report";
+import {
+  dueLabel,
+  loadReminders,
+  makeReminder,
+  saveReminders,
+  snooze,
+  type Reminder,
+} from "@/lib/reminders";
 
 export const Route = createFileRoute("/")({
   head: () => ({
