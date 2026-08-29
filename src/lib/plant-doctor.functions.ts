@@ -15,16 +15,17 @@ const InputSchema = z.object({
 export const diagnosePlant = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => InputSchema.parse(input))
   .handler(async ({ data }): Promise<Diagnosis> => {
-    const key = process.env["LOVABLE_API_KEY"];
-    if (!key) throw new Error("AI is not configured yet.");
+    const provider = resolveAiProvider({
+      GEMINI_API_KEY: process.env["GEMINI_API_KEY"],
+      LOVABLE_API_KEY: process.env["LOVABLE_API_KEY"],
+      GEMINI_MODEL: process.env["GEMINI_MODEL"],
+    });
+    if (!provider) throw new Error("AI is not configured yet.");
 
-    const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+    const response = await fetch(provider.url, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "Lovable-API-Key": key,
-      },
-      body: JSON.stringify(buildRequestBody(data.dataUrl, data.plantHint)),
+      headers: provider.headers,
+      body: JSON.stringify(buildRequestBody(data.dataUrl, data.plantHint, provider.model)),
     });
 
     if (!response.ok) {
